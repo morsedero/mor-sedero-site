@@ -4,7 +4,7 @@
 // What the moment filters out that is still the user's to pick: too long for
 // the gap, its block, another place, office hours, not evening yet, its own
 // slot later. Put off today (skipped) and the quiet ones stay out.
-export const SWITCH_TOO = new Set(["size", "block", "place", "office", "evening", "booked"]);
+export const SWITCH_TOO = new Set(["size", "block", "mode", "place", "office", "evening", "booked"]);
 // Out for good right now: another place, the office shut, not evening yet.
 // A card holding a task that turns one of these lets go of it rather than
 // waiting for a refresh.

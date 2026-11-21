@@ -83,7 +83,9 @@ export function matchProject(title, projects){
 //   place           home · out · anywhere · walk · ride · train · bus · car
 //                   · spot (a saved place other than Home; `spot` names it)
 //                   (where.js; default anywhere)
-//   blockProject    a calendar block named after a project: only its tasks
+//   blockProject    a calendar block named after a project, or a block taken
+//                   from the card: only its tasks
+//   blockMode       "admin" | "deep" inside a block: only tasks of that kind (fitsMode)
 //   lastProject     project last started or finished today
 //   recentProjects  projects worked on in the last 2 days
 //   flowProject     project just stopped or finished (W.FLOW.gapMinutes), or
@@ -114,6 +116,7 @@ export function readMoment(input = {}){
     officeOpen: officeOpen(now),
     officeLeft: officeMinutesLeft(now),
     blockProject: input.blockProject ? key(input.blockProject) : null,
+    blockMode: input.blockProject && W.BLOCK_MODES.includes(input.blockMode) ? input.blockMode : null,
     spot: W.PLACES.includes(input.place) && input.place === "spot" && input.spot ? String(input.spot) : null,
     lastProject: input.lastProject || null,
     recentProjects: (input.recentProjects || []).map(key),
@@ -180,12 +183,21 @@ export function filterOut(task, m){
   const cap = m.projectCaps?.[p];
   if (!task.routine && cap && (m.projectDone?.[p] || 0) >= cap && !deadlineWithin(task, m.now, 0)) return "cap";
   if (m.blockProject && key(task.project) !== m.blockProject) return "block";
+  if (m.blockMode && !fitsMode(task, m.blockMode)) return "mode";
   if (!fitsPlace(task, m.place, m.phoneOk)) return "place";
   if (task.openHours === "office" && !m.officeOpen) return "office";
   if (task.openHours === "evening" && new Date(m.now).getHours() < W.EVENING_FROM) return "evening";
   const w = windowFor(task, m);
   if (leftMinutes(task) > w && !(task.canSplit && w >= W.SPLIT_MIN_WINDOW)) return "size";
   return null;
+}
+
+// A block's mode (Mor, 2026-11-21: "admin / deep / Daisey"): Admin is the
+// admin type; Deep is deep work or anything long. No mode: everything.
+export function fitsMode(task, mode){
+  if (mode === "admin") return task.type === "admin";
+  if (mode === "deep") return task.type === "deep" || leftMinutes(task) >= W.BLOCK.deepMin;
+  return true;
 }
 
 // ---------- Gate 2: what does leaving it cost? ----------
@@ -642,6 +654,22 @@ export function rank(tasks, input = {}){
     stale: out.filter((o) => o.reason === "stale").map((o) => o.task),
     empty: pick ? null : out.length ? "nofit" : "none",
   };
+}
+
+// A project block to offer instead of one task (Mor, 2026-11-21): the
+// engine's own pick decides the project, so Focus and deadlines still lead.
+// Only with real free time of BLOCK.minWindow+, a pick from a named project
+// (not Inbox, not a routine) and BLOCK.tasks of its tasks offerable now.
+// `quiet`: { project key: ms turned down }. → { project, tasks, minutes, until } | null
+export function blockOffer(r, { quiet = {} } = {}){
+  const m = r?.moment, t = r?.pick?.task;
+  if (!m || !t || m.blockProject || !m.realWindow || m.window < W.BLOCK.minWindow) return null;
+  const p = key(t.project);
+  if (!p || p === key(INBOX) || t.routine) return null;
+  if (Number.isFinite(quiet[p]) && m.now - quiet[p] < W.BLOCK.quietHours * 3600000) return null;
+  const n = r.ranked.filter((s) => key(s.task.project) === p && !s.task.routine).length;
+  if (n < W.BLOCK.tasks) return null;
+  return { project: t.project, tasks: n, minutes: m.window, until: m.windowEnd ?? m.now + m.window * 60000 };
 }
 
 // Passed over (user test #15: the same Gym card three mornings running, and

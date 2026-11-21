@@ -123,6 +123,14 @@ export const MOMENTUM = {
 // switch: how much more flow is worth for someone the tracker shows hopping
 // between projects a lot (profile.switchCost 0..1): up to this share more.
 export const FLOW = { points: 15, gapMinutes: 30, switch: 0.5 };
+
+// Project blocks (Mor, 2026-11-21): with this much free time and a project
+// holding at least `tasks` that fit, the card offers time for the project
+// ("90 min free → Monster Punk") instead of one task. Deep takes deep-type
+// tasks and anything this long or longer. Turned down, that project isn't
+// offered again for `quietHours`.
+export const BLOCK = { minWindow: 45, tasks: 2, deepMin: 45, quietHours: 2 };
+export const BLOCK_MODES = ["admin", "deep"];
 // Focus fit (2026-11-15, the tracker profile): deep work in the hours the
 // tracker shows you really work, quick tasks in the thin hours at the edges.
 // points: the most it moves a score (a soft nudge, inside SOFT_MAX). A task is

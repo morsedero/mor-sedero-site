@@ -3075,3 +3075,7 @@ dialog.activity { inline-size: min(640px, calc(100vw - 18px)); }
 .act-strip, .act-wstrip, .act-axis, .act-labs { direction: ltr; }
 #trackerdlg { inline-size: min(440px, calc(100vw - 18px)); }
 #getTracker { text-decoration: none; }
+
+/* Project blocks (2026-11-21): the mode row on the offer and empty-block cards. */
+.block-modes { flex-wrap: wrap; margin-block-start: 12px; }
+.block-modes .btn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

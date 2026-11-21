@@ -2293,3 +2293,24 @@ by hand before going live, not assumed.
 - Runs only ever add/update; nothing here archives a batch card when its
   tracker items finish. That still happens by hand, same as it does for
   every other PROJECTS card today.
+
+## Project blocks (new app, 2026-11-21)
+
+Free time offered to a PROJECT instead of one task. `engine.blockOffer(r)`:
+real calendar window ≥ `W.BLOCK.minWindow` (45), the engine's own pick is from
+a named project (not Inbox, not a routine), and ≥ `W.BLOCK.tasks` (2) of that
+project's tasks are offerable → `now.js offerCard`: "1 h 55 min free →
+Monster Punk" with mode buttons **Admin / Deep / Daisey picks** and "Just one
+task" (quiets that project's offer for `W.BLOCK.quietHours`, per day, in
+`state/moment.blockQuiet`). Taking it writes `state/moment.block = { project,
+mode, from, until, day }`; `blockOf` returns it (`own: true`) when no calendar
+event runs, so the existing calendar-block path (`blockProject` → filterOut
+"block") does the narrowing. `blockMode` adds filterOut "mode"
+(`engine.fitsMode`: admin = type admin; deep = type deep or ≥ `BLOCK.deepMin`).
+No timer (Start/timer removed 2026-10-20): the top line says "until HH:MM"
+and has End block. On End or expiry (`closeExpiredBlock`, every render) a flash
+recaps tasks done in the block. Mode kinds were deliberately NOT a new task
+field (Mor: "admin/deep/daisey" only). Tests: `test/v1/block.test.mjs`;
+preview: `preview.js block --cal none --at 20:00`.
+Next planned: tracker minutes attributed to the block's project automatically
+(also outside blocks), then a time-left forecast per project.

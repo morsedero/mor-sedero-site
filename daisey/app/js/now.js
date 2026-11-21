@@ -31,7 +31,7 @@ import { LATER_MINUTES, DRAIN, LIGHTER, TIERS } from "./weights.js";
 import { missState, silenceText, lastActivity, planActivity } from "./miss.js";
 import { takeQuiet } from "./push.js";
 import { onComputer, findPhoneTasks, phoneOkIds, searching, findPhoneSteps, phoneSteps, searchingSteps, STEP_APP } from "./phone.js";
-import { rank, freeWindow, timeBucket, matchProject, dueAt, keepsCard, passedOver, fitsPlace } from "./engine.js";
+import { rank, freeWindow, timeBucket, matchProject, dueAt, keepsCard, passedOver, fitsPlace, blockOffer } from "./engine.js";
 import { leftMinutes, toMinutes, progressOf, leftPatch, moreTimePatch, localDate, logicalDate, skipSnapshot, skipLesson, pendingCheck, notYet, pushedTo, bringBack, dayAfter, doneSnapshot, isGuess, estText, needsLaptop } from "./model.js";
 import { isRoutine, routineCalendar, eventsToLog, sessionPatch, nagFor, nagText, nagParts } from "./routine.js";
 import { decisionCard } from "./decision.js";
@@ -354,8 +354,8 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
       leg?.trip.late && h("p", { className: "freeline" }, `Still on the way, past ${clock(leg.trip.late)} · `,
         h("button", { className: "linkish", type: "button", textContent: "I've arrived", onclick: () => setStill() })),
       block && h("p", { className: "freeline" },
-        ...(block.taskId ? [`Booked until ${clock(block.end)}`] : ["Working on ", bdi(block.project), ` until ${clock(block.end)}`]),
-        " · ", freeNow(block.start, block.title || block.project)),
+        ...(block.taskId ? [`Booked until ${clock(block.end)}`] : ["Working on ", bdi(block.project), block.mode ? ` · ${MODE_NAME[block.mode]}` : "", ` until ${clock(block.end)}`]),
+        " · ", block.own ? endBlockButton() : freeNow(block.start, block.title || block.project)),
       // Once under way, how you go is settled (Mor, 2026-10-09): only the
       // train's laptop question stays.
       leg && (leg === fw.current ? laptopLine(leg) && h("div", { className: "trip-chips" }, laptopLine(leg))
@@ -478,6 +478,64 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
       ...extras, action);
   }
   const eventCard = (o) => plainCard("meeting event", o);
+
+  // ---------- Project blocks (Mor, 2026-11-21) ----------
+  // Free time offered to a project instead of one task. Taking it saves
+  // { project, mode, from, until, day } in state/moment, and while it runs
+  // the engine picks only that project's tasks (blockProject), of the mode's
+  // kind (blockMode: Admin, Deep, or Daisey's pick = any). Done → the next
+  // one in it. No timer: the line above the card says when it ends. At the
+  // end (or End), a one-line recap.
+  const MODE_NAME = { admin: "Admin", deep: "Deep", null: "Daisey picks" };
+  function ownBlock(now = Date.now()){
+    const b = momentDoc.block;
+    if (!b || b.day !== dayKey() || !Number.isFinite(b.until) || now >= b.until) return null;
+    return { project: b.project, mode: b.mode || null, start: b.from, end: b.until, own: true };
+  }
+  const blockQuiet = () => (momentDoc.blockQuiet?.day === dayKey() ? momentDoc.blockQuiet.at || {} : {});
+  function saveBlock(fields){
+    momentDoc = { ...momentDoc, ...fields };
+    render();
+    saveMoment(uid, fields).catch(fail);
+  }
+  function startBlock(offer, mode){
+    saveBlock({ block: { project: offer.project, mode: mode || null, from: Date.now(), until: offer.until, day: dayKey() } });
+  }
+  const setBlockMode = (mode) => momentDoc.block && saveBlock({ block: { ...momentDoc.block, mode: mode || null } });
+  function declineBlock(project){
+    const at = { ...blockQuiet(), [String(project).trim().toLowerCase()]: Date.now() };
+    saveBlock({ blockQuiet: { day: dayKey(), at } });
+  }
+  function endBlock(){
+    const b = momentDoc.block;
+    if (!b) return;
+    const end = Math.min(Date.now(), b.until), mins = Math.max(0, Math.round((end - b.from) / 60000));
+    const done = (tasks || []).filter((t) => t.status === "done" && (t.project || "") === b.project && (t.doneAt || 0) >= b.from).length;
+    saveBlock({ block: null });
+    flash(`${done ? `${done} done` : "Nothing marked done"} in ${dur(mins)} on `, b.project);
+  }
+  function closeExpiredBlock(){
+    const b = momentDoc.block;
+    if (b && (b.day !== dayKey() || !(Date.now() < b.until))) endBlock();
+  }
+  const endBlockButton = () => h("button", { className: "linkish", type: "button", textContent: "End block",
+    ariaLabel: "End this project block", onclick: endBlock });
+  const modeButtons = (pick, on) => ["admin", "deep", null].map((m) => h("button", {
+    className: "btn quiet small" + (on !== undefined && on === m ? " on" : ""), type: "button", textContent: MODE_NAME[m],
+    ariaLabel: m ? `${MODE_NAME[m]} tasks only` : "Any task: Daisey picks", onclick: () => pick(m) }));
+  function offerCard(o){
+    return eventCard({ meta: `${dur(Math.max(5, Math.round(o.minutes / 5) * 5))} free`, side: `until ${clock(o.until)}`, title: o.project,
+      why: `${o.tasks} tasks fit. Give this time to ${o.project}?`,
+      extras: [h("div", { className: "now-row block-modes", role: "group", ariaLabel: "Start a block" }, ...modeButtons((m) => startBlock(o, m)))],
+      action: h("button", { className: "linkish", type: "button", textContent: "Just one task",
+        ariaLabel: `Not a block: show one task`, onclick: () => declineBlock(o.project) }) });
+  }
+  function blockEmptyCard(b){
+    return eventCard({ meta: "Block", side: `until ${clock(b.end)}`, title: b.project,
+      why: b.mode ? `No ${MODE_NAME[b.mode].toLowerCase()} work in ${b.project} fits right now.` : `Nothing in ${b.project} fits right now.`,
+      extras: b.mode ? [h("div", { className: "now-row block-modes", role: "group", ariaLabel: "Switch mode" }, ...modeButtons(setBlockMode, b.mode))] : [],
+      action: h("button", { className: "btn quiet", type: "button", textContent: "End block", onclick: endBlock }) });
+  }
   const quietCard = (o) => plainCard("empty quiet", o);
   // The quiet family (design round 4, 2026-10-18): nothing to do right now,
   // so no task layout — a drawing, one headline, one small line, each state
@@ -790,7 +848,8 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
   // block ends as the window (DAISEY_SPEC "Current block"). Any other event
   // keeps the meeting card.
   function blockOf(fw){
-    if (!fw?.current || fw.current.trip) return null; // a trip leg is travel, not a project
+    if (!fw?.current) return ownBlock();
+    if (fw.current.trip) return null; // a trip leg is travel, not a project
     // A booked task's slot (an event Daisey made for it, or one titled like
     // it): that task is the card while it runs (DAISEY_SPEC "Booked tasks").
     const live = (tasks || []).filter((t) => t.status !== "done" && t.status !== "dropped");
@@ -866,7 +925,9 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
     // what fits in it.
     const leg = fw?.current?.trip ? fw.current : null;
     return {
-      ...(!fw ? { realWindow: false }
+      ...(block?.own ? { window: Math.floor((Math.min(block.end, fw?.end ?? Infinity) - now) / 60000), windowEnd: Math.min(block.end, fw?.end ?? Infinity),
+          blockProject: block.project, blockMode: block.mode, ...(fw ? {} : { realWindow: false }) }
+        : !fw ? { realWindow: false }
         : block ? { window: Math.floor((block.end - now) / 60000), windowEnd: block.end, blockProject: block.project }
         : leg ? { window: Math.floor((leg.end - now) / 60000), windowEnd: leg.end }
         : { window: fw.window, windowEnd: fw.end, nextEvent: fw.next?.title ?? null }),
@@ -1358,6 +1419,7 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
     switch (s.reason) {
       case "size": return [`${estText(t, leftMinutes(t))}${end ? `, free until ${clock(end)}` : ""}`];
       case "block": return blockOf(fw) ? ["not part of the ", { name: blockOf(fw).project }, " block"] : null;
+      case "mode": return blockOf(fw)?.mode ? [`not ${MODE_NAME[blockOf(fw).mode].toLowerCase()} work`] : null;
       case "office": return isGuess(t, "openHours") ? null : ["offices are closed now"];
       case "evening": return isGuess(t, "openHours") ? null : ["for the evening"];
       case "booked": { const b = booked().get(t.id); return b?.start ? [`on your calendar at ${clock(b.start)}`] : null; }
@@ -2327,6 +2389,7 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
   // and calendar, so main.js can lift the opening daisy.
   let ready = false;
   function render(){
+    closeExpiredBlock();
     if (noticeLighter && tasks != null && planKnown && cal.status !== "loading") { noticeLighter = false; lighterPlan(); }
     freshenProposal(); topUpLater();
     renderCard(); paintPlanScreen();
@@ -2468,6 +2531,8 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
       || (pn && !rowAway ? null : r.pick);
     card = keptCard(card, { r, fw, asCard, picked, planRow });
     showing(card?.task.id ?? null);
+    // The engine's own pick, not one you or the plan chose: only then may a block be offered.
+    const enginePick = !!card && card === r.pick && !state.chosen;
     if (card && card === r.pick) noteSeen(card.task);
     // Its slot, for the top row: the plan row's times, or with no plan row
     // when it started and when it ends (autoSlot).
@@ -2490,6 +2555,7 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
     // Driving with no call to make: the driving card, not "nothing fits".
     if (!card && feel().place.value === "car") { day(...head, drivingCard(fw?.current?.trip && fw.current), toast && toastView()); return; }
     const block = blockOf(fw);
+    if (!card && block?.own) { day(...head, blockEmptyCard(block), tip); return; }
     if (!card && block) {
       day(...head, eventCard({ meta: "Now", side: `until ${clock(fw.current.end)}`, title: fw.current.title, color: fw.current.color, span: fw.current,
         why: `Nothing in ${block.project} fits right now.`, action: freeNowButton({ start: block.start }, `the ${block.project} block`) }), tip);
@@ -2532,6 +2598,11 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
           r.out.some((o) => o.reason === "place") && placeFix(r.moment), putOffButton(r), anywayButton(r)), tip);
       return;
     }
+
+    // Free time and a project with work that fits: offer the time, not one
+    // task (Mor, 2026-11-21). "Just one task" shows the pick as before.
+    const offer = enginePick && !focusOn() ? blockOffer(r, { quiet: blockQuiet() }) : null;
+    if (offer) { day(...head, offerCard(offer), tip); return; }
 
     const ms = missNow();
     // A late start's offer stays until answered: leaving the plan unapproved

@@ -33,6 +33,16 @@ const SCENARIOS = {
     { id: "j2", stage: "review", company: "סאונד בע״מ", title: "מעצב סאונד", fit: 7, gaps: ["Wwise", "מיקס לטריילר"], cv: "https://docs.google.com/document/d/cv2/edit", effort_min: 20 },
     { id: "j3", stage: "pending", company: "Softgames", stage_at: "2026-10-10T09:00:00Z" },
   ], status: { queue: { j9: [{ event: "done", from: "review", at: "2026-10-24T08:00:00Z", failed: true }] }, dismissed: [] } } },
+  // Project blocks (2026-11-21, --cal none): free time and Monster Punk in
+  // Focus with 3 tasks that fit → the offer card. --click ".block-modes .btn"
+  // takes the block (Admin); then the block's line and its first admin task.
+  block: { projects: ["Monster Punk", "Admin"], dayplan: { date: day(0), status: "dismissed", items: [] },
+    tiers: { "Monster Punk": "focus" }, tasks: [
+    { title: "Boss: Green Fire SFX", project: "Monster Punk", size: 60, type: "deep" },
+    { title: "Email FMOD bank to Dana", project: "Monster Punk", size: 15, type: "admin" },
+    { title: "Rename UI blips", project: "Monster Punk", size: 15, type: "admin" },
+    { title: "Send invoice to Uri", project: "Admin", size: 15, type: "admin" },
+  ] },
   // A full day to plan (--cal day --at 08:30 --click "#planChip"): the proposed schedule
   // with several projects, a deadline, quick admin and a long deep task.
   planday: { projects: ["Reprise", "Monster Punk", "Admin", "Teaching"], dayplan: null, tasks: [
