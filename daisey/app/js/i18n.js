@@ -353,7 +353,7 @@ const PATTERNS = [
   P(/^(.+), a piece of it$/, "$1, חלק מזה"), P(/^Fit (\d+)\/10(.*)$/, "התאמה $1/10$2"),
   P(/^You've been away (\d+) days\.$/, "לא היית כאן $1 ימים."), P(/^It was (.+)\.$/, "זה היה $1."), P(/^It was planned for (.+)\.$/, "זה תוכנן ל$1."),
   P(/^Put off (\d+) times without starting\.$/, "נדחה $1 פעמים בלי להתחיל."), P(/^Pushed to a later day (\d+) times\.$/, "נדחה ליום אחר $1 פעמים."),
-  P(/^I'd move it to (.+), the roomiest day this week\.$/, "הייתי מעבירה ל$1, היום הכי פנוי השבוע."),
+  P(/^I'd move it to (.+), the first day this week with room\.$/, "הייתי מעבירה ל$1, היום הראשון השבוע שיש בו מקום."),
   P(/^Brought in (\d+) cards?\.$/, "הובאו $1 כרטיסים."), P(/^Bring in (\d+)(.*)$/, "להביא $1$2"),
   P(/^Job Hunt: (\d+) stage changes? not saved to Drive\. Tap to retry\.$/, "חיפוש עבודה: $1 שינויי שלב לא נשמרו ב-Drive. הקישו לנסות שוב."),
   P(/^On\. The morning brief comes at (\d\d:\d\d), when your day starts\.$/, "פועל. סיכום הבוקר מגיע ב-$1, כשהיום מתחיל."),

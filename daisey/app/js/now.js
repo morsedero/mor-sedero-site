@@ -616,7 +616,7 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
   // other two are a plan, not a refusal.
   //   today    off the card for LATER_MINUTES, back the same day
   //   tomorrow not before tomorrow (Mor, 2026-10-05)
-  //   week     not before the roomiest day this week (triage.pickWeekDay)
+  //   week     not before the first day this week with room (triage.pickWeekDay)
   //   someday  parked until moved back
   const declined = (task) => bumpLearn(uid, task.type, timeBucket().part, "skips");
   // Later today on a planned task moves it on the plan too (proposal.lay

@@ -45,7 +45,7 @@ import { areaClass } from "./look.js";
 const MARKS = { penalty: "There's a penalty if it's late.", money: "It costs money to leave it.", someone: "You marked it as affecting someone." };
 const mark = (t) => (isGuess(t, "stakes") ? "" : MARKS[t.stakes] || "");
 const shortDay = (s) => new Date(`${s}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-const weekday = (s) => new Date(`${s}T12:00`).toLocaleDateString(undefined, { weekday: "short" });
+const weekday = (s) => new Date(`${s}T12:00`).toLocaleDateString(undefined, { weekday: "long" });
 // "10-minute", "2-hour", "1 h 30 min" — for "I'd make it a 10-minute task".
 const sizeWords = (m) => (m < 60 ? `${m}-minute` : m % 60 ? dur(m) : `${m / 60}-hour`);
 const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -304,14 +304,14 @@ export function mountNeeds(root, uid, { onClose, onStart, extra, onAway } = {}){
         yes: ["Bring it back", () => { somedayDone(); restoreTask(uid, t.id, bringBack(t)).catch(fail); next(); }],
         no: ["Leave it there", () => { somedayDone(); next(); }] };
     }
-    // sweep: today when today needs it (triage.sweepAdvice), else the roomiest day.
+    // sweep: today when today needs it (triage.sweepAdvice), else the first day with room.
     const adv = sweepAdvice(t, { events: cal.events || [], tasks, hours: usualHours(settings), planned: planned() });
     const week = adv.kind === "week" ? adv.day : pickWeekDay(t, { events: cal.events || [], tasks, hours: usualHours(settings) });
     const late = daysLate(t), lateText = late === 1 ? "yesterday" : `${shortDay(t.due)}, ${late} days ago`;
     const say = adv.why === "event" ? `It's for ${adv.event.title}${adv.event.allDay ? " today" : ` at ${clock(Date.parse(adv.event.start))}`}. I'd do it today, before then.`
       : adv.why === "plan" ? "It's in today's plan. I'd keep it today."
       : adv.why === "stakes" ? `${mark(t)} I'd do it today.`.trim()
-      : `I'd move it to ${weekday(week)}, the roomiest day this week.`;
+      : `I'd move it to ${weekday(week)}, the first day this week with room.`;
     return { tone: "area-job", ico: "later", q: "Still doing this?",
       sub: `The deadline was ${lateText}.`,
       item: t.title, say,

@@ -68,7 +68,9 @@ export function roomOn(day, { events = [], tasks = [], skip = null, now = Date.n
   return (end - start - busy) / MIN - booked;
 }
 
-// "This week" for one task: the roomiest day, earliest on a tie. A task
+// "This week" for one task: the EARLIEST day with comfortable room for it
+// (its size plus two hours), else the roomiest. Roomiest-first sent every
+// move to the empty weekend, days away (user report 2026-11-22). A task
 // that needs office hours only looks at days offices open.
 export function pickWeekDay(task, { events = [], tasks = [], now = Date.now(), officeDay = defaultOfficeDay, hours = W.DAY_HOURS } = {}){
   let days = weekDays(now);
@@ -82,9 +84,11 @@ export function pickWeekDay(task, { events = [], tasks = [], now = Date.now(), o
     }
     days = open;
   }
+  const need = Math.max(0, task.size || 0) + 120;
   let best = days[0], bestRoom = -Infinity;
   for (const d of days) {
     const room = roomOn(d, { events, tasks, skip: task.id, now, hours });
+    if (room >= need) return localDate(d.getTime());
     if (room > bestRoom) { best = d; bestRoom = room; }
   }
   return localDate(best.getTime());

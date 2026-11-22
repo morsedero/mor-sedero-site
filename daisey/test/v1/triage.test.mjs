@@ -40,11 +40,13 @@ test("this week: tomorrow to Saturday; from Friday on, next week", () => {
   assert.deepEqual(days(at(10)), [11, 12, 13, 14, 15, 16, 17]); // Saturday → next Sun–Sat
 });
 
-test("this week: the roomiest day, counting events and tasks already dated", () => {
+test("this week: the first day with room, counting events and tasks already dated", () => {
   const events = [{ start: iso(8, 9), end: iso(8, 21) }]; // Thursday is nearly full
   const t = task();
   assert.equal(T.pickWeekDay(t, { events, now: NOW }), "2026-10-09"); // Friday
-  const busyFri = [dl("2026-10-09", { size: 600 })];
+  // Earliest with room, not roomiest: Saturday (empty) loses to a free-enough Friday.
+  assert.equal(T.pickWeekDay(t, { events, tasks: [dl("2026-10-09", { size: 300 })], now: NOW }), "2026-10-09");
+  const busyFri = [dl("2026-10-09", { size: 780 })];
   assert.equal(T.pickWeekDay(t, { events, tasks: busyFri, now: NOW }), "2026-10-10");
   // An all-day or free event takes no room.
   assert.equal(T.pickWeekDay(t, { events: [{ start: iso(8, 0), end: iso(9, 0), allDay: true }], now: NOW }), "2026-10-08");
