@@ -109,3 +109,51 @@ Month reads ≤ 31 small docs; fine.
 ## Open questions for Mor
 
 1. Calendar time that Daisey never timed: count it? (see chat)
+
+## PC tracker insights (plan, 2026-11-25)
+
+Idea only, nothing built. Source: the Daisey Tracker tray app's day summaries
+(Blobs store `daisey-tracker`, read via `daisey-now-tracker` / `activity.js`;
+parsed already in `profile.js`). Tasks are no longer started in Daisey, so the
+tracker is the only real time source: everything here is per **project**, and
+tasks only enter as done ticks.
+
+**The user** (Mor, and the people Daisey is shared with): self-employed /
+creative, many parallel projects (Mor: ~15 in 10 days), no fixed hours, works
+on motivation, admin is a side job. Wants to know where time really went, what
+is slipping, and how long things take. Daisey **mirrors, never coaches**.
+
+**Decided against (Mor):** day/late-night guards (motivation at odd hours is
+fine), app limits (not yet), PC-hours totals as a headline stat.
+
+### What it gives, by value
+
+1. **Time per project** — an automatic timesheet, no timer. Billing, "was this
+   gig worth it", quoting the next one. Feeds Bloom's stem height.
+2. **"How long X takes me"** — from history: "a song in Cubase ≈ 6h, an SFX
+   batch ≈ 1h". For quoting and for Daisey's task sizing (extends
+   `profile.js` size factors).
+3. **Gone quiet** — "FMOD game audio: untouched 4 days". Only for projects with
+   an open task or a due date. Gentle, never red.
+4. **Best creative hours** — "your Cubase time lands mostly 10:00–13:00".
+   Information; the planner may use it, never enforces it.
+
+### Weekly recap — only what's crucial
+
+- **Top 3 projects** with hours.
+- **Gone quiet**: projects with open tasks / a due date and 0h this week.
+
+### Mapping tracker time to a project (must work for non-audio users)
+
+The tracker's `detailMinutes` carries a window title per app (Cubase gives the
+song name; FMOD and Unreal give nothing). In order:
+
+1. Window title or site name matches a Daisey project name → that project.
+2. Unmatched title asks once: "Which project is this?" → remembered.
+3. Otherwise **Unassigned** ("2h unassigned"), never guessed.
+
+### Mor's first 10 days (2026-11-15..24), for reference
+
+72h work. Top projects: תעזבי את הטלפון שלך 5h53, Drive 5.8 3h37, Dimri EP
+3h09, Ben Song 2h11, Thunder 2h08, יום הולדת 30 2h03. ~12h of FMOD + Unreal
+with no project name. Peak hours 10:00–12:00. Longest focus run avg ~1h45.
