@@ -25,7 +25,7 @@ import { watchWhere, setManual, setStill, saveSpot, whereAsk, homeAt } from "./w
 import { withTrips, ridingAs, stillRiding, asPassenger, chainFrom, setTripDay, MODES, tripAsks, answer as tripAnswer, noTrip } from "./trips.js";
 import { withAllDay, allDayAsks } from "./allday.js";
 import { pickWeekDay } from "./triage.js";
-import { closeDeadlines, whenWords, withRoom, roomWords } from "./deadlines.js";
+import { closeDeadlines, whenWords, withRoom } from "./deadlines.js";
 import { celebrate, dropAway, PUSH_MS } from "./focus.js";
 import { watchCalendar } from "./calendar.js";
 import { LATER_MINUTES, DRAIN, LIGHTER, TIERS } from "./weights.js";
@@ -2381,19 +2381,20 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
         if (todaysPlan()?.items?.some((it) => samples.some((t) => t.id === it.taskId))) savePlan("dismissed", []);
         reset(); render();
       } }));
-    // Close deadlines (deadlines.js; Mor, 2026-12-05, option D of the design
-    // canvas): a section under the card, each deadline's work left against
-    // the free calendar time before it. fill() puts it right after the deck.
+    // Close deadlines (deadlines.js; Mor, 2026-12-05, option D, then "too much
+    // detail"): a quiet list under the card, title and due day. Only a problem
+    // gets a word: tight or won't fit (work vs free calendar time, withRoom).
+    // fill() puts it right after the deck.
     const room = withRoom(closeDeadlines(tasks || []), cal.status === "ok" ? cal.events : [], hrs);
     dlBox = room.length > 0 && h("section", { className: "dl-box", ariaLabel: "Deadlines" },
-      h("div", { className: "dl-head" }, h("h2", { textContent: "Deadlines" }),
-        h("span", { className: "dl-sub", textContent: cal.status === "ok" ? "work left vs free time" : "work left" })),
-      ...room.slice(0, 5).map((r) => h("button", { type: "button", className: `dl-row ${r.state}`,
-        ariaLabel: `Open ${r.task.title}, due ${whenWords(r)}, ${roomWords(r)}`, onclick: () => onOpen?.(r.task) },
-        h("span", { className: "dl-top" }, bdi(r.task.title), h("span", { className: "dl-when", textContent: whenWords(r) })),
-        h("span", { className: "dl-bar", ariaHidden: "true" }, h("span", { style: `inline-size:${Math.max(4, Math.min(100, Math.round((Number.isFinite(r.ratio) ? r.ratio : 1) * 100)))}%` })),
-        h("span", { className: "dl-note", textContent: cal.status === "ok"
-          ? `${durText(r.left)} of ${durText(r.free)} free · ${roomWords(r)}` : `${durText(r.left)} left` }))),
+      h("h2", { textContent: "Deadlines" }),
+      ...room.slice(0, 5).map((r) => {
+        const flag = r.state === "over" ? "won't fit" : r.state === "tight" ? "tight" : null;
+        return h("button", { type: "button", className: `dl-row ${r.state}`,
+          ariaLabel: `Open ${r.task.title}, due ${whenWords(r)}${flag ? `, ${flag}` : ""}`, onclick: () => onOpen?.(r.task) },
+          bdi(r.task.title), flag && h("span", { className: "dl-flag", textContent: flag }),
+          h("span", { className: "dl-when", textContent: whenWords(r) }));
+      }),
       room.length > 5 && h("p", { className: "dl-more", textContent: `+${room.length - 5} more` }));
     const greet = h("div", { className: "now-greet" }, sampleNote,
       // Said you're free during an event that is still on the calendar.
