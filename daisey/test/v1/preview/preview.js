@@ -55,6 +55,13 @@ const SCENARIOS = {
     { title: "Mix review for Reprise", project: "Reprise", size: 90, due: day(2) },
     { title: "Lesson prep", project: "Teaching", size: 30, due: day(4) },
   ] },
+  // Close deadlines (deadlines.js, option D, 2026-12-05): today's, a tight one, a fine one.
+  deadlines: { dayplan: { date: day(0), status: "dismissed", items: [] }, tasks: [
+    { title: "Reply to Noa about the venue", project: "Admin", size: 20, type: "admin" },
+    { title: "Send invoice to Uri", project: "Admin", size: 15, due: day(0), dueTime: "17:00", dateKind: "deadline" },
+    { title: "Mix stems", project: "Monster Punk", size: 480, type: "deep", due: day(2), dateKind: "deadline" },
+    { title: "Portfolio update", project: "Admin", size: 60, due: day(3), dateKind: "deadline" },
+  ] },
   // One task only: Done leaves no card, to see what Home falls back to.
   solo: { tasks: [{ title: "Mix review for Reprise", project: "Reprise", size: 30 }] },
   en: { tasks: [

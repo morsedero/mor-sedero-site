@@ -14,6 +14,7 @@
 import { daysUntil, dueAt } from "./engine.js";
 import { leftMinutes, durText } from "./model.js";
 import { DEADLINE_LEAD_PER_DAY } from "./weights.js";
+import { freeMinutes } from "./brief.js";
 
 export const SOON_DAYS = 3;
 
@@ -43,3 +44,35 @@ export function whenWords(d, locale){
 // One line for the heads-up notification: "Mix stems: due Fri, 6 h left (2 h a day)".
 export const headsUpLine = (d, locale) =>
   `${d.task.title}: due ${whenWords(d, locale)}, ${durText(d.left)} left${d.days >= 1 ? ` (${durText(d.perDay)} a day)` : ""}`;
+
+// Option D (Mor, 2026-12-05, design canvas "Daisey — close deadlines"): each
+// deadline's work left against the real free time before it. free: calendar
+// free minutes inside the day hours from now to the deadline (the agenda
+// covers 8 days; past it, a whole day's hours count as free). need: this
+// task's work plus every earlier deadline's on the list, since those eat the
+// same hours first. ratio need/free: 1+ won't fit, .75+ tight. Also tight
+// when it needs 2 h+ a day (d.tight): nobody works every free waking hour,
+// and the push (notify.js) uses that rule, so the two agree.
+export const TIGHT_RATIO = 0.75;
+export function withRoom(list, events = [], hours = { start: 480, end: 1320 }, now = Date.now()){
+  const midnight = (i) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); return d.getTime(); };
+  const reach = midnight(8);
+  let need = 0;
+  return list.map((d) => {
+    const until = dueAt(d.task);
+    let free = 0;
+    for (let i = 0; i <= d.days; i++) {
+      const a = Math.max(now, midnight(i) + hours.start * 60000), b = Math.min(until, midnight(i) + hours.end * 60000);
+      if (b > a) free += a >= reach ? Math.floor((b - a) / 60000) : freeMinutes(events, a, b);
+    }
+    need += d.left;
+    const ratio = free > 0 ? need / free : Infinity;
+    const state = ratio >= 1 ? "over" : ratio >= TIGHT_RATIO || d.tight ? "tight" : d.days === 0 ? "today" : "fine";
+    return { ...d, free, need, ratio, state };
+  });
+}
+
+export const roomWords = (r) =>
+  r.state === "over" ? (r.free > 0 ? "won't fit, needs a decision" : "no free time left before it")
+  : r.state === "tight" ? (r.days === 0 ? "tight, start now" : "tight, start today")
+  : r.state === "today" ? "easy, just don't miss it" : "fine";

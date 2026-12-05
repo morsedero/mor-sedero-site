@@ -340,19 +340,27 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: .45; cursor: def
 .now-greet p { margin: 0; font-size: 14px; color: var(--ink-2); }
 .now-greet p.muted { font-size: 13px; }
 .now-greet a { color: inherit; }
-/* Close deadlines (deadlines.js): a row of chips over the card. Orange when
-   the work left is tight, red-ish on the day itself. */
-.dl-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px; }
-.dl-strip-k { font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
-.dl-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 4px 10px; border-radius: 999px; font: inherit; font-size: 13px;
-  border: 1px solid var(--line, #ddd); background: var(--surface); color: var(--ink); cursor: pointer; min-height: 32px; }
-.dl-chip bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22ch; }
-.dl-chip .dl-when { color: var(--ink-2); white-space: nowrap; }
-.dl-chip.tight { border-color: var(--p-orange-ink); }
-.dl-chip.tight .dl-when { color: var(--p-orange-ink); font-weight: 600; }
-.dl-chip.today { border-color: var(--danger); }
-.dl-chip.today .dl-when { color: var(--danger); font-weight: 700; }
-.dl-more { font-size: 13px; color: var(--ink-2); }
+/* Close deadlines (deadlines.js, design option D): a section under the card.
+   Each row's bar is work left out of the free time before the deadline. */
+.dl-box { display: grid; gap: 2px; margin-block-start: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
+.dl-head { display: flex; justify-content: space-between; align-items: baseline; margin-block-end: 4px; }
+.dl-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.dl-sub { font-size: 12px; color: var(--ink-2); }
+.dl-row { display: grid; gap: 6px; padding: 10px 0; background: none; border: 0; border-block-end: 1px solid var(--chip); color: inherit; font: inherit; text-align: start; cursor: pointer; min-block-size: 44px; }
+.dl-row:last-of-type { border-block-end: 0; }
+.dl-top { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+.dl-top bdi { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 0; }
+.dl-when { flex: none; color: var(--ink-2); }
+.dl-bar { display: flex; block-size: 8px; border-radius: 99px; background: var(--chip); overflow: hidden; }
+.dl-bar > span { background: #2e8b57; border-radius: 99px; }
+.dl-note { font-size: 12px; color: var(--ink-2); }
+.dl-row.today .dl-when { color: var(--danger); font-weight: 700; }
+.dl-row.today .dl-bar > span { background: var(--danger); }
+.dl-row.tight .dl-when, .dl-row.tight .dl-note { color: var(--p-orange-ink); font-weight: 600; }
+.dl-row.tight .dl-bar > span { background: var(--p-orange-ink); }
+.dl-row.over .dl-when, .dl-row.over .dl-note { color: var(--danger); font-weight: 700; }
+.dl-row.over .dl-bar > span { background: var(--danger); }
+.dl-more { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
 .linkish { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 /* The meeting card: the same card, but what's running isn't something to
    start, so its one action is quiet and the border drops the yellow. */

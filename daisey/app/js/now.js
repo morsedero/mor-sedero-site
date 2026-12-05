@@ -25,7 +25,7 @@ import { watchWhere, setManual, setStill, saveSpot, whereAsk, homeAt } from "./w
 import { withTrips, ridingAs, stillRiding, asPassenger, chainFrom, setTripDay, MODES, tripAsks, answer as tripAnswer, noTrip } from "./trips.js";
 import { withAllDay, allDayAsks } from "./allday.js";
 import { pickWeekDay } from "./triage.js";
-import { closeDeadlines, whenWords } from "./deadlines.js";
+import { closeDeadlines, whenWords, withRoom, roomWords } from "./deadlines.js";
 import { celebrate, dropAway, PUSH_MS } from "./focus.js";
 import { watchCalendar } from "./calendar.js";
 import { LATER_MINUTES, DRAIN, LIGHTER, TIERS } from "./weights.js";
@@ -33,7 +33,7 @@ import { missState, silenceText, lastActivity, planActivity } from "./miss.js";
 import { takeQuiet } from "./push.js";
 import { onComputer, findPhoneTasks, phoneOkIds, searching, findPhoneSteps, phoneSteps, searchingSteps, STEP_APP } from "./phone.js";
 import { rank, freeWindow, timeBucket, matchProject, dueAt, keepsCard, passedOver, fitsPlace } from "./engine.js";
-import { leftMinutes, toMinutes, progressOf, leftPatch, moreTimePatch, localDate, logicalDate, skipSnapshot, skipLesson, pendingCheck, notYet, pushedTo, bringBack, dayAfter, doneSnapshot, isGuess, estText, needsLaptop } from "./model.js";
+import { durText, leftMinutes, toMinutes, progressOf, leftPatch, moreTimePatch, localDate, logicalDate, skipSnapshot, skipLesson, pendingCheck, notYet, pushedTo, bringBack, dayAfter, doneSnapshot, isGuess, estText, needsLaptop } from "./model.js";
 import { isRoutine, routineCalendar, eventsToLog, sessionPatch, nagFor, nagText, nagParts } from "./routine.js";
 import { decisionCard } from "./decision.js";
 import { waitingFor, personOf } from "./nudge.js";
@@ -2310,6 +2310,7 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
     const ids = new Set(doneToday(tasks || []).map((t) => t.id));
     return ids.size;
   }
+  let dlBox = null; // the deadlines section (renderCard), placed by fill under the card
   let reported = null, reportedNeeds = null, reportedPlan = "", reportedNext = null, reportedFocus = null;
   // nudgeDay: the day the morning's "Plan ready" chip is up for (onPlanReady).
   let nudgeDay = null, reportedNudge = false;
@@ -2380,17 +2381,21 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
         if (todaysPlan()?.items?.some((it) => samples.some((t) => t.id === it.taskId))) savePlan("dismissed", []);
         reset(); render();
       } }));
-    // Close deadlines (deadlines.js; Mor, 2026-12-05): always on screen, not
-    // only as a nudge in the card's ranking. Tap one to open it.
-    const close = closeDeadlines(tasks || []);
-    const dlStrip = close.length > 0 && h("div", { className: "dl-strip", role: "list", ariaLabel: "Deadlines" },
-      h("span", { className: "dl-strip-k", textContent: "Deadlines" }),
-      ...close.slice(0, 4).map((d) => h("button", { type: "button", role: "listitem",
-        className: `dl-chip${d.days === 0 ? " today" : d.tight ? " tight" : ""}`,
-        ariaLabel: `Open ${d.task.title}, due ${whenWords(d)}`, onclick: () => onOpen?.(d.task) },
-        bdi(d.task.title), h("span", { className: "dl-when", textContent: ` · ${whenWords(d)}` }))),
-      close.length > 4 && h("span", { className: "dl-more", textContent: `+${close.length - 4}` }));
-    const greet = h("div", { className: "now-greet" }, sampleNote, dlStrip,
+    // Close deadlines (deadlines.js; Mor, 2026-12-05, option D of the design
+    // canvas): a section under the card, each deadline's work left against
+    // the free calendar time before it. fill() puts it right after the deck.
+    const room = withRoom(closeDeadlines(tasks || []), cal.status === "ok" ? cal.events : [], hrs);
+    dlBox = room.length > 0 && h("section", { className: "dl-box", ariaLabel: "Deadlines" },
+      h("div", { className: "dl-head" }, h("h2", { textContent: "Deadlines" }),
+        h("span", { className: "dl-sub", textContent: cal.status === "ok" ? "work left vs free time" : "work left" })),
+      ...room.slice(0, 5).map((r) => h("button", { type: "button", className: `dl-row ${r.state}`,
+        ariaLabel: `Open ${r.task.title}, due ${whenWords(r)}, ${roomWords(r)}`, onclick: () => onOpen?.(r.task) },
+        h("span", { className: "dl-top" }, bdi(r.task.title), h("span", { className: "dl-when", textContent: whenWords(r) })),
+        h("span", { className: "dl-bar", ariaHidden: "true" }, h("span", { style: `inline-size:${Math.max(4, Math.min(100, Math.round((Number.isFinite(r.ratio) ? r.ratio : 1) * 100)))}%` })),
+        h("span", { className: "dl-note", textContent: cal.status === "ok"
+          ? `${durText(r.left)} of ${durText(r.free)} free · ${roomWords(r)}` : `${durText(r.left)} left` }))),
+      room.length > 5 && h("p", { className: "dl-more", textContent: `+${room.length - 5} more` }));
+    const greet = h("div", { className: "now-greet" }, sampleNote,
       // Said you're free during an event that is still on the calendar.
       freeFrom && busy && h("p", { className: "muted" }, "Ignoring ", bdi(busy.title), " ",
         h("button", { className: "linkish", type: "button", textContent: "put it back",
@@ -2580,6 +2585,8 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
       kids.splice(at < 0 ? kids.length : at + 1, 0, h("div", { className: "drop-anchor" }, laterSheet(sheetFor)));
     }
     sheetFor = null;
+    const deckAt = kids.findIndex((k) => k.classList?.contains("deck"));
+    if (dlBox && deckAt >= 0) kids.splice(deckAt + 1, 0, dlBox);
     // One "I'm free now" at a time: the card's own wins over the top line's.
     if (kids.slice(1).some((k) => k.querySelector?.(".free-now"))) {
       const top = kids[0]?.querySelector?.(".freeline .free-now");

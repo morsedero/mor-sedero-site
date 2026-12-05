@@ -61,7 +61,7 @@ const HE_TEXT = {
   "Day starts": "תחילת היום", "Day ends": "סוף היום", "Tasks": "משימות", "Maximum projects in Focus": "מקסימום פרויקטים בפוקוס",
   "Notifications": "התראות", "On this device": "במכשיר הזה", "What to send": "מה לשלוח", "Morning brief": "סיכום בוקר",
   "End of day": "סוף היום", "Free time": "זמן פנוי", "Task starts": "תחילת משימה", "Missed tasks": "משימות שפוספסו",
-  "Meetings": "פגישות", "Deadlines getting close": "דדליינים מתקרבים", "Deadlines": "דדליינים", "Waiting on someone": "מחכה למישהו", "5 min before": "5 דק׳ לפני", "10 min before": "10 דק׳ לפני",
+  "Meetings": "פגישות", "Deadlines getting close": "דדליינים מתקרבים", "Deadlines": "דדליינים", "work left vs free time": "עבודה שנשארה מול זמן פנוי", "work left": "עבודה שנשארה", "Waiting on someone": "מחכה למישהו", "5 min before": "5 דק׳ לפני", "10 min before": "10 דק׳ לפני",
   "15 min before": "15 דק׳ לפני", "30 min before": "30 דק׳ לפני", "Meeting reminder": "תזכורת לפגישה",
   "Google & Trello": "Google ו-Trello", "Google Calendar": "יומן Google", "Log finished tasks": "לרשום משימות שהסתיימו",
   "Choose calendars…": "בחירת יומנים…", "Connect": "חיבור", "Reconnect": "חיבור מחדש", "Connected": "מחובר", "Not connected": "לא מחובר", "Expired": "פג תוקף",
