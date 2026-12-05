@@ -349,7 +349,7 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: .45; cursor: def
 .dl-row bdi { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dl-when { flex: none; color: var(--ink-2); }
 .dl-flag { flex: none; font-size: 13px; font-weight: 600; color: var(--p-orange-ink); }
-.dl-row.over .dl-flag { color: var(--danger); }
+.dl-row.over .dl-flag, .dl-row.late .dl-flag { color: var(--danger); }
 .dl-row.today .dl-when { color: var(--danger); font-weight: 600; }
 .dl-more { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
 .linkish { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }

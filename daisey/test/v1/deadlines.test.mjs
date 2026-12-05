@@ -20,18 +20,22 @@ test("closeDeadlines: soon or tight, open only, nearest first", () => {
     t({ id: "far", title: "Far small", due: "2026-10-20" }), // 14 days, 30 min: neither
     t({ id: "big", title: "Big far", due: "2026-10-12", size: 900 }), // 6 days, 15 h: 150 min/day, tight
     t({ id: "today", title: "Today", due: "2026-10-06" }),
-    t({ id: "gone", title: "Passed", due: "2026-10-05" }), // overdue sweep has it
+    t({ id: "gone", title: "Passed", due: "2026-10-05" }), // late: first
     t({ id: "done", status: "done", due: "2026-10-07" }),
     t({ id: "nodl", due: "2026-10-07", dateKind: null }),
-    t({ id: "timed", due: "2026-10-06", dueTime: "09:00" }), // its time passed today
+    t({ id: "timed", due: "2026-10-06", dueTime: "09:00" }), // its time passed today: late
     t({ id: "wait", status: "waiting", due: "2026-10-07" }),
   ], now);
-  assert.deepEqual(list.map((d) => d.task.id), ["today", "wait", "fri", "big"]);
+  assert.deepEqual(list.map((d) => d.task.id), ["gone", "timed", "today", "wait", "fri", "big"]);
+  assert.equal(list[0].late, true); assert.equal(list[1].late, true); assert.equal(list[2].late, false);
+  assert.equal(D.whenWords(list[0]), "yesterday");
   const big = list.find((d) => d.task.id === "big");
   assert.equal(big.tight, true); assert.equal(big.days, 6); assert.equal(big.perDay, 150);
   assert.equal(list.find((d) => d.task.id === "fri").tight, false);
-  assert.equal(D.whenWords(list[0]), "today");
-  assert.equal(D.whenWords(list[1]), "tomorrow");
+  assert.equal(D.whenWords(list[1]), "today 09:00");
+  assert.equal(D.whenWords(list[2]), "today");
+  assert.equal(D.whenWords(list[3]), "tomorrow");
+  assert.equal(D.withRoom([list[0]], [], undefined, now)[0].state, "late");
 });
 
 test("decide: deadline heads-up after the brief, once a day, tight ones only", () => {

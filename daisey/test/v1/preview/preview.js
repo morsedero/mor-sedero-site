@@ -58,6 +58,8 @@ const SCENARIOS = {
   // Close deadlines (deadlines.js, option D, 2026-12-05): today's, a tight one, a fine one.
   deadlines: { dayplan: { date: day(0), status: "dismissed", items: [] }, tasks: [
     { title: "Reply to Noa about the venue", project: "Admin", size: 20, type: "admin" },
+    { title: "Grant report", project: "Admin", size: 60, due: day(-1), dateKind: "deadline" },
+    { title: "Book the studio", project: "Admin", size: 600, due: day(1), dateKind: "deadline" },
     { title: "Send invoice to Uri", project: "Admin", size: 15, due: day(0), dueTime: "17:00", dateKind: "deadline" },
     { title: "Mix stems", project: "Monster Punk", size: 480, type: "deep", due: day(2), dateKind: "deadline" },
     { title: "Portfolio update", project: "Admin", size: 60, due: day(3), dateKind: "deadline" },

@@ -10,6 +10,8 @@ const P = require("../../functions/_daisey-lib/webpush.js");
 process.env.TZ = "Asia/Jerusalem"; // the engine reads local time, as on the server
 const B = await import("../../app/js/brief.js");
 const N = require("../../functions/_daisey-lib/notify.js");
+// Every kind, even the ones Mor turned off for now (notify.js FORCED_OFF): their code stays, so it stays tested.
+const decideAll = (rec, events, now) => N.decide(rec, events, now, { forcedOff: {} });
 
 test("encrypt: RFC 8291 Appendix A, byte for byte", () => {
   const out = P.encrypt("When I grow up, I want to be a watermelon",
@@ -109,72 +111,72 @@ const types = (out) => out.map((m) => m.type);
 
 test("decide: brief once, at day start, never inside an event or at night", () => {
   const teach = { id: "e1", title: "Teaching", start: il(8), end: il(10), busy: true };
-  assert.deepEqual(types(N.decide(rec(), [], at(7, 55)).out), []); // before the day
-  assert.deepEqual(types(N.decide(rec(), [teach], at(8, 5)).out), []); // in an event: wait
-  const d = N.decide(rec(), [teach], at(10, 5));
+  assert.deepEqual(types(decideAll(rec(), [], at(7, 55)).out), []); // before the day
+  assert.deepEqual(types(decideAll(rec(), [teach], at(8, 5)).out), []); // in an event: wait
+  const d = decideAll(rec(), [teach], at(10, 5));
   assert.ok(types(d.out).includes("brief"));
   assert.equal(d.patch.sentOn, "2026-10-06");
-  assert.ok(!types(N.decide(rec({ sentOn: "2026-10-06" }), [], at(10, 10)).out).includes("brief"));
-  assert.deepEqual(types(N.decide(rec({ notify: { brief: false } }), [], at(8, 5)).out), []); // switched off
+  assert.ok(!types(decideAll(rec({ sentOn: "2026-10-06" }), [], at(10, 10)).out).includes("brief"));
+  assert.deepEqual(types(decideAll(rec({ notify: { brief: false } }), [], at(8, 5)).out), []); // switched off
 });
 
 test("decide: gap after an event names the Now card's pick, once", () => {
   const evs = [{ id: "e1", title: "Teaching", start: il(9), end: il(11), busy: true }, { id: "e2", title: "Rehearsal", start: il(12, 30), end: il(14), busy: true }];
   const r = rec({ sentOn: "2026-10-06", tasks: [t({ title: "Send invoice to Uri", size: 15, type: "admin", due: "2026-10-06", dateKind: "deadline" })] });
-  const d = N.decide(r, evs, at(11, 5));
+  const d = decideAll(r, evs, at(11, 5));
   assert.deepEqual(types(d.out), ["gap"]);
   assert.match(d.out[0].body, /^1 h 15 min free\. Next: Send invoice to Uri\./); // 85 min less the 10-minute buffer
   assert.equal(d.out[0].title, "After Teaching"); // the calendar says it ended, not you
   assert.equal(d.out[0].taskId, r.tasks[0].id); // "Start task" on the notification
   assert.equal(d.out[0].ttl, 30 * 60);
-  assert.equal(N.decide({ ...r, gapFor: d.patch.gapFor }, evs, at(11, 10)).out.length, 0); // not twice
-  assert.equal(N.decide(r, evs, at(11, 20)).out.length, 0); // ended too long ago
-  assert.equal(N.decide(r, [evs[0], { ...evs[1], start: il(11, 20) }], at(11, 5)).out.length, 0); // under 30 min free
+  assert.equal(decideAll({ ...r, gapFor: d.patch.gapFor }, evs, at(11, 10)).out.length, 0); // not twice
+  assert.equal(decideAll(r, evs, at(11, 20)).out.length, 0); // ended too long ago
+  assert.equal(decideAll(r, [evs[0], { ...evs[1], start: il(11, 20) }], at(11, 5)).out.length, 0); // under 30 min free
 });
 
 test("decide: booked slot starting, once; wrap in the day's last hour", () => {
   const task = t({ id: "mix", title: "Mix review", due: null });
   const slot = { id: "s1", title: "Mix review", start: il(14), end: il(15, 30), busy: true, taskId: "mix" };
   const r = rec({ sentOn: "2026-10-06", tasks: [task] });
-  assert.equal(N.decide(r, [slot], at(13, 50)).out.length, 0); // too early
-  const d = N.decide(r, [slot], at(14, 1));
+  assert.equal(decideAll(r, [slot], at(13, 50)).out.length, 0); // too early
+  const d = decideAll(r, [slot], at(14, 1));
   assert.deepEqual(types(d.out), ["booked"]);
   assert.equal(d.out[0].body, "Mix review, booked 14:00–15:30.");
   assert.equal(d.out[0].taskId, "mix");
-  assert.equal(N.decide({ ...r, bookedSent: d.patch.bookedSent }, [slot], at(14, 5)).out.length, 0);
+  assert.equal(decideAll({ ...r, bookedSent: d.patch.bookedSent }, [slot], at(14, 5)).out.length, 0);
 
   const day = rec({ sentOn: "2026-10-06", tasks: [t({ title: "Pay arnona", dateKind: "deadline" }), t({ status: "done", doneAt: at(12) }), t({ status: "done", doneAt: at(9) })] });
-  assert.equal(N.decide(day, [], at(20, 55)).out.length, 0);
-  const w = N.decide(day, [], at(21, 5));
+  assert.equal(decideAll(day, [], at(20, 55)).out.length, 0);
+  const w = decideAll(day, [], at(21, 5));
   assert.deepEqual(types(w.out), ["wrap"]);
   assert.equal(w.out[0].body, "Done today: 2. Still open for today: 1, deadline: Pay arnona. Tap to sort them.");
   assert.equal(w.out[0].url, "./?open=wrap");
-  assert.equal(N.decide({ ...day, wrapOn: "2026-10-06" }, [], at(21, 10)).out.length, 0);
+  assert.equal(decideAll({ ...day, wrapOn: "2026-10-06" }, [], at(21, 10)).out.length, 0);
 });
 
 test("decide: meeting reminder at its lead, once, before the day too; never a task's own slot", () => {
   const r = rec({ sentOn: "2026-10-06" });
   const ev = { id: "m1", title: "Producer call", start: il(14), end: il(15), busy: true };
-  assert.equal(N.decide(r, [ev], at(13, 45)).out.length, 0); // 15 min early, lead is 10
-  const d = N.decide(r, [ev], at(13, 52));
+  assert.equal(decideAll(r, [ev], at(13, 45)).out.length, 0); // 15 min early, lead is 10
+  const d = decideAll(r, [ev], at(13, 52));
   assert.deepEqual(types(d.out), ["meeting"]);
   assert.equal(d.out[0].title, "Producer call");
   assert.equal(d.out[0].body, "Starts at 14:00, in 8 min.");
-  assert.equal(N.decide({ ...r, meetingSent: d.patch.meetingSent }, [ev], at(13, 57)).out.length, 0); // not twice
-  assert.deepEqual(types(N.decide({ ...r, meetingLead: 30 }, [ev], at(13, 35)).out), ["meeting"]); // menu lead
-  assert.equal(N.decide({ ...r, notify: { meeting: false } }, [ev], at(13, 52)).out.length, 0); // switched off
+  assert.equal(decideAll({ ...r, meetingSent: d.patch.meetingSent }, [ev], at(13, 57)).out.length, 0); // not twice
+  assert.deepEqual(types(decideAll({ ...r, meetingLead: 30 }, [ev], at(13, 35)).out), ["meeting"]); // menu lead
+  assert.equal(decideAll({ ...r, notify: { meeting: false } }, [ev], at(13, 52)).out.length, 0); // switched off
   // 08:00 meeting, day starts 08:00: the reminder still comes at 07:52 — and nothing else does.
   const early = { id: "m2", title: "Standup", start: il(8), end: il(8, 30), busy: true };
-  assert.deepEqual(types(N.decide(rec(), [early], at(7, 52)).out), ["meeting"]);
-  assert.equal(N.decide(rec(), [early], at(7, 40)).out.length, 0);
+  assert.deepEqual(types(decideAll(rec(), [early], at(7, 52)).out), ["meeting"]);
+  assert.equal(decideAll(rec(), [early], at(7, 40)).out.length, 0);
   // Free, all-day, and a task's own slot (booked handles those): no reminder.
-  assert.equal(N.decide(r, [{ ...ev, busy: false }], at(13, 52)).out.length, 0);
-  assert.equal(N.decide(r, [{ ...ev, allDay: true }], at(13, 52)).out.length, 0);
+  assert.equal(decideAll(r, [{ ...ev, busy: false }], at(13, 52)).out.length, 0);
+  assert.equal(decideAll(r, [{ ...ev, allDay: true }], at(13, 52)).out.length, 0);
   const slot = { id: "s1", title: "Mix review", start: il(14), end: il(15), busy: true };
-  assert.equal(N.decide(rec({ sentOn: "2026-10-06", tasks: [t({ id: "mix", title: "Mix review" })] }), [slot], at(13, 52)).out.length, 0);
+  assert.equal(decideAll(rec({ sentOn: "2026-10-06", tasks: [t({ id: "mix", title: "Mix review" })] }), [slot], at(13, 52)).out.length, 0);
   // A meeting is a commitment: its reminder comes.
   const run = rec({ sentOn: "2026-10-06", tasks: [t({ id: "w" })] });
-  assert.ok(types(N.decide(run, [ev], at(13, 52)).out).includes("meeting"));
+  assert.ok(types(decideAll(run, [ev], at(13, 52)).out).includes("meeting"));
 });
 
 // ---------- waiting on people (2026-10-06) ----------
@@ -193,24 +195,33 @@ test("nudge: the name, the language, the WhatsApp link", () => {
 test("decide: people — before a meeting with someone you wait on, once; gap leaves the buffer", () => {
   const r = rec({ sentOn: "2026-10-06", tasks: [t({ id: "c", title: "Pre-attack cue", status: "waiting", waitingOn: "Yuval sends it" })] });
   const ev = { id: "m1", title: "Coffee with Yuval", start: il(14), end: il(15), busy: true };
-  assert.equal(N.decide(r, [ev], at(13, 0)).out.length, 0); // an hour early
-  const d = N.decide(r, [ev], at(13, 30));
+  assert.equal(decideAll(r, [ev], at(13, 0)).out.length, 0); // an hour early
+  const d = decideAll(r, [ev], at(13, 30));
   assert.deepEqual(types(d.out), ["people"]);
   assert.equal(d.out[0].body, "You're waiting on Yuval for: Pre-attack cue.");
-  assert.equal(N.decide({ ...r, peopleSent: d.patch.peopleSent }, [ev], at(13, 40)).out.length, 0);
+  assert.equal(decideAll({ ...r, peopleSent: d.patch.peopleSent }, [ev], at(13, 40)).out.length, 0);
   // Gap: 11:05 → 12:30 is 85 min, less the 10-minute buffer.
   const evs = [{ id: "e1", title: "Teaching", start: il(9), end: il(11), busy: true }, { id: "e2", title: "Rehearsal", start: il(12, 30), end: il(14), busy: true }];
-  const g = N.decide(rec({ sentOn: "2026-10-06", tasks: [t({ title: "Send invoice", size: 15 })] }), evs, at(11, 5));
+  const g = decideAll(rec({ sentOn: "2026-10-06", tasks: [t({ title: "Send invoice", size: 15 })] }), evs, at(11, 5));
   assert.match(g.out[0].body, /^1 h 15 min free\./);
 });
 
 test("decide: the approved plan's next task, its time come with nothing started, is asked once", () => {
   const a = t({ id: "a", title: "Write intro", touchedAt: at(9, 2) });
   const r = (o = {}) => rec({ sentOn: "2026-10-06", tasks: [a, t({ id: "b" })], dayplan: { date: "2026-10-06", status: "approved", items: [{ taskId: "a", minutes: 30 }, { taskId: "b", minutes: 30 }] }, ...o });
-  assert.deepEqual(types(N.decide(r(), [], at(9, 3)).out), []); // not yet: 09:05
-  const d = N.decide(r(), [], at(9, 6));
+  assert.deepEqual(types(decideAll(r(), [], at(9, 3)).out), []); // not yet: 09:05
+  const d = decideAll(r(), [], at(9, 6));
   const m = d.out.find((x) => x.title === "Time for Write intro");
   assert.ok(m && m.taskId === "a" && /09:05/.test(m.body));
-  assert.equal(N.decide(r({ planSent: d.patch.planSent }), [], at(9, 8)).out.filter((x) => x.taskId === "a").length, 0); // once
-  assert.equal(N.decide(r({ notify: { miss: false, booked: false } }), [], at(9, 6)).out.length, 0); // "Task starts" off
+  assert.equal(decideAll(r({ planSent: d.patch.planSent }), [], at(9, 8)).out.filter((x) => x.taskId === "a").length, 0); // once
+  assert.equal(decideAll(r({ notify: { miss: false, booked: false } }), [], at(9, 6)).out.length, 0); // "Task starts" off
+});
+
+test("decide: the kinds Mor turned off (2026-11-20) stay off, whatever the settings say", () => {
+  assert.deepEqual(Object.keys(N.FORCED_OFF).sort(), ["gap", "miss", "people", "wrap"]);
+  const evs = [{ id: "e1", title: "Teaching", start: il(9), end: il(11), busy: true }];
+  const r = rec({ sentOn: "2026-10-06", notify: { gap: true, wrap: true, people: true, miss: true },
+    tasks: [t({ title: "Send invoice to Uri", size: 15, type: "admin" })] });
+  assert.deepEqual(N.decide(r, evs, at(11, 5)).out, []); // gap would go here
+  assert.deepEqual(N.decide(r, [], at(21, 30)).out, []); // and the wrap here
 });

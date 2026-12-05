@@ -9,6 +9,8 @@ process.env.TZ = "Asia/Jerusalem";
 const M = await import("../../app/js/miss.js");
 const P = await import("../../app/js/proposal.js");
 const N = require("../../functions/_daisey-lib/notify.js");
+// Every kind, even the ones Mor turned off for now (notify.js FORCED_OFF): their code stays, so it stays tested.
+const decideAll = (rec, events, now) => N.decide(rec, events, now, { forcedOff: {} });
 
 const at = (h, m = 0) => Date.UTC(2026, 9, 6, h - 3, m); // Israel wall clock, 6 Oct
 const il = (h, m = 0) => new Date(at(h, m)).toISOString();
@@ -95,15 +97,15 @@ test("proposeDay maxEach: only small tasks, but a deadline due today still comes
 test("decide: miss names the task with Start (no Shorten), once; silence offers a lighter plan", () => {
   const task = t({ id: "mix", title: "Mix review", size: 60, touchedAt: at(9) });
   const r = rec({ tasks: [task] });
-  const d = N.decide(r, [], at(9, 12));
+  const d = decideAll(r, [], at(9, 12));
   assert.deepEqual(types(d.out), ["miss"]);
   assert.equal(d.out[0].title, "Mix review");
   assert.equal(d.out[0].taskId, "mix");
   assert.match(d.out[0].body, /^Up since 09:00 and not started/);
   assert.deepEqual(d.out[0].actions.map((a) => a.action), ["start"]);
-  assert.equal(N.decide({ ...r, missSent: d.patch.missSent }, [], at(9, 17)).out.length, 0); // not twice
+  assert.equal(decideAll({ ...r, missSent: d.patch.missSent }, [], at(9, 17)).out.length, 0); // not twice
 
-  const s = N.decide({ ...r, missSent: d.patch.missSent }, [], at(10, 12));
+  const s = decideAll({ ...r, missSent: d.patch.missSent }, [], at(10, 12));
   assert.deepEqual(types(s.out), ["silence"]);
   assert.equal(s.out[0].url, "./?open=lighter");
   assert.equal(s.out[0].date, "2026-10-06");
@@ -115,10 +117,10 @@ test("decide: miss follows the approved plan; held when the app was on screen, o
   const a = t({ id: "a", title: "First by engine", size: 15, dateKind: "deadline", touchedAt: at(9) });
   const b = t({ id: "b", title: "Planned first", size: 30 });
   const plan = { date: "2026-10-06", at: 0, ids: ["b", "a"] };
-  assert.equal(N.decide(rec({ tasks: [a, b], plan }), [], at(9, 12)).out[0].taskId, "b");
-  const seen = N.decide(rec({ tasks: [a, b], seenAt: at(9, 11) }), [], at(9, 12));
+  assert.equal(decideAll(rec({ tasks: [a, b], plan }), [], at(9, 12)).out[0].taskId, "b");
+  const seen = decideAll(rec({ tasks: [a, b], seenAt: at(9, 11) }), [], at(9, 12));
   assert.equal(seen.out.length, 0);
   assert.ok(seen.patch.missSent.length); // the banner asked: not sent later either
-  assert.equal(N.decide(rec({ tasks: [a, b], notify: { miss: false } }), [], at(9, 12)).out.length, 0);
-  assert.equal(N.decide(rec({ tasks: [a, b] }), null, at(9, 12)).out.filter((m) => m.type === "miss").length, 0);
+  assert.equal(decideAll(rec({ tasks: [a, b], notify: { miss: false } }), [], at(9, 12)).out.length, 0);
+  assert.equal(decideAll(rec({ tasks: [a, b] }), null, at(9, 12)).out.filter((m) => m.type === "miss").length, 0);
 });

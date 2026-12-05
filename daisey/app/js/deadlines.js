@@ -9,7 +9,7 @@
 //   - SOON: today (its time not yet passed) through SOON_DAYS days out, or
 //   - TIGHT: the work left needs DEADLINE_LEAD_PER_DAY minutes a day or more
 //     to make it (the engine's own lead rate), however far off.
-// Passed deadlines aren't here: the overdue sweep (triage.js) has them.
+// LATE: passed (Mor, 2026-12-05: every state has to show). First on the list.
 // Project dates aren't either: Projects shows its own pressure read.
 import { daysUntil, dueAt } from "./engine.js";
 import { leftMinutes, durText } from "./model.js";
@@ -25,20 +25,21 @@ export function closeDeadlines(tasks = [], now = Date.now()){
   for (const t of tasks) {
     if (!open(t) || t.dateKind !== "deadline" || !t.due) continue;
     const days = daysUntil(t.due, now);
-    if (days < 0 || (days === 0 && t.dueTime && now >= dueAt(t))) continue;
+    const late = days < 0 || (days === 0 && !!t.dueTime && now >= dueAt(t));
     const left = leftMinutes(t);
-    const tight = days >= 1 && left / days >= DEADLINE_LEAD_PER_DAY;
-    if (days <= SOON_DAYS || tight) out.push({ task: t, days, left, tight, perDay: days >= 1 ? Math.ceil(left / days) : left });
+    const tight = !late && days >= 1 && left / days >= DEADLINE_LEAD_PER_DAY;
+    if (late || days <= SOON_DAYS || tight) out.push({ task: t, days, late, left, tight, perDay: days >= 1 ? Math.ceil(left / days) : left });
   }
-  return out.sort((a, b) => a.days - b.days || b.left - a.left);
+  return out.sort((a, b) => b.late - a.late || a.days - b.days || b.left - a.left);
 }
 
 // "today 17:00", "tomorrow", "Fri", "12 Dec".
 export function whenWords(d, locale){
   const t = d.task;
+  if (d.days === -1) return "yesterday";
   if (d.days === 0) return t.dueTime ? `today ${t.dueTime}` : "today";
   if (d.days === 1) return t.dueTime ? `tomorrow ${t.dueTime}` : "tomorrow";
-  return new Date(`${t.due}T12:00`).toLocaleDateString(locale, d.days <= 6 ? { weekday: "short" } : { day: "numeric", month: "short" });
+  return new Date(`${t.due}T12:00`).toLocaleDateString(locale, d.days <= 6 && d.days > -7 ? { weekday: "short" } : { day: "numeric", month: "short" });
 }
 
 // One line for the heads-up notification: "Mix stems: due Fri, 6 h left (2 h a day)".
@@ -59,6 +60,7 @@ export function withRoom(list, events = [], hours = { start: 480, end: 1320 }, n
   const reach = midnight(8);
   let need = 0;
   return list.map((d) => {
+    if (d.late) return { ...d, free: 0, need: d.left, ratio: Infinity, state: "late" };
     const until = dueAt(d.task);
     let free = 0;
     for (let i = 0; i <= d.days; i++) {

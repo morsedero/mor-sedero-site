@@ -2389,7 +2389,7 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
     dlBox = room.length > 0 && h("section", { className: "dl-box", ariaLabel: "Deadlines" },
       h("h2", { textContent: "Deadlines" }),
       ...room.slice(0, 5).map((r) => {
-        const flag = r.state === "over" ? "won't fit" : r.state === "tight" ? "tight" : null;
+        const flag = { late: "late", over: "won't fit", tight: "tight" }[r.state] || null;
         return h("button", { type: "button", className: `dl-row ${r.state}`,
           ariaLabel: `Open ${r.task.title}, due ${whenWords(r)}${flag ? `, ${flag}` : ""}`, onclick: () => onOpen?.(r.task) },
           bdi(r.task.title), flag && h("span", { className: "dl-flag", textContent: flag }),

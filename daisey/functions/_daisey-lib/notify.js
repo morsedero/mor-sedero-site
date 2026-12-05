@@ -85,9 +85,10 @@ const evKey = (e) => `${e.id || e.title}|${e.end}`;
 
 // rec: the Blobs record (morning.js). events: the agenda around now, or null
 // when the calendar can't be read. Returns { out: [message], patch }.
-function decide(rec, events, now = Date.now()) {
+// forcedOff: tests pass {} to keep testing the kinds that are off for now.
+function decide(rec, events, now = Date.now(), { forcedOff = FORCED_OFF } = {}) {
   const tz = rec.tz || "Asia/Jerusalem";
-  const types = { ...DEFAULT_TYPES, ...(rec.notify || {}), ...FORCED_OFF };
+  const types = { ...DEFAULT_TYPES, ...(rec.notify || {}), ...forcedOff };
   const start = rec.dayStart ?? 480, end = rec.dayEnd ?? 1320;
   const { date, minutes } = dayParts(now, tz, end); // past midnight in a late day: yesterday, 24:xx
   const out = [], patch = {};
@@ -261,4 +262,4 @@ function missMessage(st, { rec, tasks, busy, booked, date, end, now, tz }) {
     actions: [{ action: "start", title: "Start" }] };
 }
 
-module.exports = { decide, DEFAULT_TYPES };
+module.exports = { decide, DEFAULT_TYPES, FORCED_OFF };
