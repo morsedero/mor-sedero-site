@@ -25,6 +25,7 @@ import { watchWhere, setManual, setStill, saveSpot, whereAsk, homeAt } from "./w
 import { withTrips, ridingAs, stillRiding, asPassenger, chainFrom, setTripDay, MODES, tripAsks, answer as tripAnswer, noTrip } from "./trips.js";
 import { withAllDay, allDayAsks } from "./allday.js";
 import { pickWeekDay } from "./triage.js";
+import { closeDeadlines, whenWords } from "./deadlines.js";
 import { celebrate, dropAway, PUSH_MS } from "./focus.js";
 import { watchCalendar } from "./calendar.js";
 import { LATER_MINUTES, DRAIN, LIGHTER, TIERS } from "./weights.js";
@@ -2379,7 +2380,17 @@ export function mountNow(root, uid, { onCard, onProject, onOpen, onEvent, onWrap
         if (todaysPlan()?.items?.some((it) => samples.some((t) => t.id === it.taskId))) savePlan("dismissed", []);
         reset(); render();
       } }));
-    const greet = h("div", { className: "now-greet" }, sampleNote,
+    // Close deadlines (deadlines.js; Mor, 2026-12-05): always on screen, not
+    // only as a nudge in the card's ranking. Tap one to open it.
+    const close = closeDeadlines(tasks || []);
+    const dlStrip = close.length > 0 && h("div", { className: "dl-strip", role: "list", ariaLabel: "Deadlines" },
+      h("span", { className: "dl-strip-k", textContent: "Deadlines" }),
+      ...close.slice(0, 4).map((d) => h("button", { type: "button", role: "listitem",
+        className: `dl-chip${d.days === 0 ? " today" : d.tight ? " tight" : ""}`,
+        ariaLabel: `Open ${d.task.title}, due ${whenWords(d)}`, onclick: () => onOpen?.(d.task) },
+        bdi(d.task.title), h("span", { className: "dl-when", textContent: ` · ${whenWords(d)}` }))),
+      close.length > 4 && h("span", { className: "dl-more", textContent: `+${close.length - 4}` }));
+    const greet = h("div", { className: "now-greet" }, sampleNote, dlStrip,
       // Said you're free during an event that is still on the calendar.
       freeFrom && busy && h("p", { className: "muted" }, "Ignoring ", bdi(busy.title), " ",
         h("button", { className: "linkish", type: "button", textContent: "put it back",

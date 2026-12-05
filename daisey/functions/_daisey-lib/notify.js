@@ -21,6 +21,10 @@
 //           (booked covers those). Comes from
 //           the lead before the day starts, so a meeting at 08:00 still gets
 //           its reminder.
+//   deadline a heads-up on deadlines that are getting tight (app/js/deadlines.js:
+//           the work left needs 2 h a day or more to make it). Once a day,
+//           the first run after the brief that isn't inside an event (Mor,
+//           2026-12-05: "isn't good at letting me know about close deadlines").
 //   miss    a free slot passed with nothing started (app/js/miss.js): the
 //           task that was up, with a Start button; once the misses
 //           add up (two slots in a row, a third of the day's free time, or
@@ -58,6 +62,7 @@ const { nextPlanned } = require("../../app/js/proposal.js");
 const { MISS } = require("../../app/js/weights.js");
 const { timeline } = require("../../app/js/proposal.js");
 const { withTrips } = require("../../app/js/trips.js");
+const { closeDeadlines, headsUpLine } = require("../../app/js/deadlines.js");
 
 const BRIEF_WINDOW = 240; // minutes after the day starts the brief may still go
 const WRAP_BEFORE = 60; // the wrap goes in the day's last hour
@@ -68,7 +73,7 @@ const PEOPLE_BEFORE = 45; // minutes before the meeting
 const MEETING_LEAD = 10; // minutes before a meeting, unless the menu says otherwise
 const GAP_TTL = 30 * 60, BOOKED_TTL = 15 * 60; // seconds a suggestion stays worth delivering
 const MISS_TTL = 30 * 60, SILENCE_TTL = 60 * 60;
-const DEFAULT_TYPES = { brief: true, wrap: true, gap: true, booked: true, people: true, meeting: true, miss: true };
+const DEFAULT_TYPES = { brief: true, wrap: true, gap: true, booked: true, people: true, meeting: true, miss: true, deadline: true };
 // Mor, 2026-11-20: fewer notifications. Only meeting, booked, brief go
 // out; wrap, gap, people, miss (and its silence check) are forced off, whatever the
 // stored settings say. Code stays; delete a key here to bring a kind back.
@@ -116,6 +121,18 @@ function decide(rec, events, now = Date.now()) {
     const b = brief({ tasks, events, now, tz, dayStart: start, dayEnd: end, needs, dayplan: rec.dayplan || null });
     out.push({ type: "brief", title: b.title, body: b.body, tag: `brief-${date}`, url: "./" });
     patch.sentOn = date;
+  }
+
+  // After the brief (a run later, so they don't land together), or alone when the brief is off.
+  if (types.deadline && rec.deadlineOn !== date && !current && !out.length && (rec.sentOn === date || !types.brief || minutes >= start + BRIEF_WINDOW)) {
+    patch.deadlineOn = date;
+    const tight = closeDeadlines(tasks, now).filter((d) => d.tight);
+    if (tight.length) {
+      const lines = tight.slice(0, 3).map((d) => headsUpLine(d)), more = tight.length - lines.length;
+      out.push({ type: "deadline", title: tight.length === 1 ? "Deadline getting close" : `${tight.length} deadlines getting close`,
+        body: lines.join(". ") + (more > 0 ? `. And ${more} more.` : "."), tag: `deadline-${date}`, url: "./",
+        ...(tight.length === 1 && tight[0].task.status === "ready" ? { taskId: tight[0].task.id } : {}) });
+    }
   }
 
   if (types.wrap && rec.wrapOn !== date && minutes >= end - WRAP_BEFORE && !current) {

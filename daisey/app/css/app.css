@@ -340,6 +340,19 @@ input:is([type="checkbox"], [type="radio"]):disabled { opacity: .45; cursor: def
 .now-greet p { margin: 0; font-size: 14px; color: var(--ink-2); }
 .now-greet p.muted { font-size: 13px; }
 .now-greet a { color: inherit; }
+/* Close deadlines (deadlines.js): a row of chips over the card. Orange when
+   the work left is tight, red-ish on the day itself. */
+.dl-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px; }
+.dl-strip-k { font-size: 12px; font-weight: 700; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; }
+.dl-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 4px 10px; border-radius: 999px; font: inherit; font-size: 13px;
+  border: 1px solid var(--line, #ddd); background: var(--surface); color: var(--ink); cursor: pointer; min-height: 32px; }
+.dl-chip bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22ch; }
+.dl-chip .dl-when { color: var(--ink-2); white-space: nowrap; }
+.dl-chip.tight { border-color: var(--p-orange-ink); }
+.dl-chip.tight .dl-when { color: var(--p-orange-ink); font-weight: 600; }
+.dl-chip.today { border-color: var(--danger); }
+.dl-chip.today .dl-when { color: var(--danger); font-weight: 700; }
+.dl-more { font-size: 13px; color: var(--ink-2); }
 .linkish { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 /* The meeting card: the same card, but what's running isn't something to
    start, so its one action is quiet and the border drops the yellow. */

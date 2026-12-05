@@ -1,0 +1,52 @@
+// Close deadlines (2026-12-05): the Now strip's list and the "deadline"
+// heads-up notification. Run: node --test "daisey/test/v1/*.test.mjs"
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+process.env.TZ = "Asia/Jerusalem";
+const D = await import("../../app/js/deadlines.js");
+const N = require("../../functions/_daisey-lib/notify.js");
+
+const TZ = "Asia/Jerusalem";
+const at = (h, m = 0, day = 6) => Date.UTC(2026, 9, day, h - 3, m); // Israel wall clock, Tue 6 Oct
+const t = (o) => ({ id: String(Math.random()), title: "Task", status: "ready", dateKind: "deadline", size: 30, spentMinutes: 0, ...o });
+const rec = (o = {}) => ({ tz: TZ, dayStart: 480, dayEnd: 1320, subs: [{}], tasks: [], notify: { miss: false }, ...o });
+
+test("closeDeadlines: soon or tight, open only, nearest first", () => {
+  const now = at(10);
+  const list = D.closeDeadlines([
+    t({ id: "fri", title: "Fri small", due: "2026-10-09" }), // 3 days: soon
+    t({ id: "far", title: "Far small", due: "2026-10-20" }), // 14 days, 30 min: neither
+    t({ id: "big", title: "Big far", due: "2026-10-12", size: 900 }), // 6 days, 15 h: 150 min/day, tight
+    t({ id: "today", title: "Today", due: "2026-10-06" }),
+    t({ id: "gone", title: "Passed", due: "2026-10-05" }), // overdue sweep has it
+    t({ id: "done", status: "done", due: "2026-10-07" }),
+    t({ id: "nodl", due: "2026-10-07", dateKind: null }),
+    t({ id: "timed", due: "2026-10-06", dueTime: "09:00" }), // its time passed today
+    t({ id: "wait", status: "waiting", due: "2026-10-07" }),
+  ], now);
+  assert.deepEqual(list.map((d) => d.task.id), ["today", "wait", "fri", "big"]);
+  const big = list.find((d) => d.task.id === "big");
+  assert.equal(big.tight, true); assert.equal(big.days, 6); assert.equal(big.perDay, 150);
+  assert.equal(list.find((d) => d.task.id === "fri").tight, false);
+  assert.equal(D.whenWords(list[0]), "today");
+  assert.equal(D.whenWords(list[1]), "tomorrow");
+});
+
+test("decide: deadline heads-up after the brief, once a day, tight ones only", () => {
+  const tasks = [t({ id: "mix", title: "Mix stems", due: "2026-10-09", size: 480 }), t({ title: "Easy", due: "2026-10-08" })];
+  const brief = N.decide(rec({ tasks }), [], at(8, 5));
+  assert.deepEqual(brief.out.map((m) => m.type), ["brief"]); // not in the same run
+  const d = N.decide(rec({ tasks, sentOn: "2026-10-06" }), [], at(8, 10));
+  assert.deepEqual(d.out.map((m) => m.type), ["deadline"]);
+  assert.equal(d.out[0].title, "Deadline getting close");
+  assert.match(d.out[0].body, /^Mix stems: due \w+, 8 h left \(2 h 40 min a day\)\.$/);
+  assert.equal(d.out[0].taskId, "mix");
+  assert.equal(d.patch.deadlineOn, "2026-10-06");
+  assert.equal(N.decide(rec({ tasks, sentOn: "2026-10-06", deadlineOn: "2026-10-06" }), [], at(9)).out.length, 0); // once a day
+  assert.equal(N.decide(rec({ tasks, sentOn: "2026-10-06", notify: { miss: false, deadline: false } }), [], at(9)).out.length, 0); // switched off
+  // Nothing tight: no notification, but the day is marked so it isn't re-checked every run.
+  const calm = N.decide(rec({ tasks: [tasks[1]], sentOn: "2026-10-06" }), [], at(8, 10));
+  assert.equal(calm.out.length, 0); assert.equal(calm.patch.deadlineOn, "2026-10-06");
+});
